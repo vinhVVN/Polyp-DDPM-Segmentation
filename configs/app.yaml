@@ -1,0 +1,24 @@
+app:
+  name: "PolypGen Research Studio"
+  version: "0.1.0"
+  subtitle: "Mask-Conditioned Polyp-DDPM & Downstream Polyp Segmentation Workbench"
+  disclaimer: "For research and educational use only — not for clinical diagnosis."
+
+dataset:
+  kvasir_images: "dataset/Kvasir-SEG/Kvasir-SEG/images"
+  kvasir_masks: "dataset/Kvasir-SEG/Kvasir-SEG/masks"
+  split_seed: 42
+  expected_count: 1000
+  train_count: 900
+  test_count: 100
+  image_size: 256
+  etis_images: "dataset/ETIS/images"
+  etis_masks: "dataset/ETIS/masks"
+  etis_expected_count: 196
+  hyperkvasir_images: "dataset/hyper-kvasir-segmented-images/images"
+  hyperkvasir_masks: "dataset/hyper-kvasir-segmented-images/masks"
+  hyperkvasir_expected_count: 1000
+
+artifacts:
+  runs_dir: "artifacts/runs"
+  reports_dir: "artifacts/reports"
