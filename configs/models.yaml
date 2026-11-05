@@ -1,0 +1,91 @@
+models:
+  - id: polyp_ddpm_diffusion
+    name: "Polyp-DDPM (Continuation Refiner 49k)"
+    stage: generation
+    architecture: "UNetModel (num_channels=64, 28.45M) + GaussianDiffusion (T=250, cosine)"
+    checkpoint_path: "checkpoints/diffusion/polyp_ddpm_diffusion.pt"
+    checkpoint_key: "ema"
+    sha256: "493aa9ebf3318d9803c23ef28fa81f2ff0d5e3fd78216e87d5de8480619254a6"
+    source: "Team continuation checkpoint (step=49000, primary DDPM generator)"
+    image_size: 256
+    preprocess: "ddpm_[-1,1]_mask_{-1,+1}"
+    supports_free_mask: true
+    requires_reference: false
+    dependencies: ["torch"]
+    notes: "Supports full_reverse (250 steps, mask-only). protected_reverse (120 steps) requires a reference RGB image."
+
+  - id: unetpp_real_s42
+    name: "UNet++ (ResNet34) — Real Only (s42)"
+    stage: segmentation
+    architecture: "unetpp"
+    encoder_name: "resnet34"
+    checkpoint_path: "checkpoints/segmentation/paper_unetpp_s42_real.pt"
+    checkpoint_key: "model"
+    sha256: "3b1d5956d702107bf5b416d501b62645e5faae0921601f07a4c2696b02b93501"
+    source: "Team evaluation run (best_epoch=33, Kvasir_Test100 IoU=0.8214)"
+    image_size: 256
+    preprocess: "imagenet_rgb_[0,1]"
+    threshold: 0.5
+    supports_free_mask: false
+    requires_reference: false
+    dependencies: ["torch", "segmentation_models_pytorch"]
+
+  - id: unetpp_mixed_s42
+    name: "UNet++ (ResNet34) — Real + Synthetic Mixed (s42)"
+    stage: segmentation
+    architecture: "unetpp"
+    encoder_name: "resnet34"
+    checkpoint_path: "checkpoints/segmentation/paper_unetpp_s42_mixed_best.pt"
+    checkpoint_key: "model"
+    sha256: "f5c23ffeb55d05b9dc1b9e9b7355c3bb3083ab47386effc854763f2bc047940d"
+    source: "Team evaluation run (epoch=62, Kvasir_Test100 IoU=0.8218)"
+    image_size: 256
+    preprocess: "imagenet_rgb_[0,1]"
+    threshold: 0.5
+    supports_free_mask: false
+    requires_reference: false
+    dependencies: ["torch", "segmentation_models_pytorch"]
+
+  - id: unetpp_polyp_ddpm_s42
+    name: "UNet++ (ResNet34) — Synthetic Polyp-DDPM Only (s42)"
+    stage: segmentation
+    architecture: "unetpp"
+    encoder_name: "resnet34"
+    checkpoint_path: "checkpoints/segmentation/paper_unetpp_s42_Polyp-DDPM_best.pt"
+    checkpoint_key: "model"
+    sha256: "732b66e19ead292bfd56f95b30fcdc5e7b95e7cf059adee3c7e4185c6a63775e"
+    source: "Team evaluation run (epoch=96, Kvasir_Test100 IoU=0.7658)"
+    image_size: 256
+    preprocess: "imagenet_rgb_[0,1]"
+    threshold: 0.5
+    supports_free_mask: false
+    requires_reference: false
+    dependencies: ["torch", "segmentation_models_pytorch"]
+
+  - id: fpn_real_s42
+    name: "FPN (ResNet34) — Real Only (s42)"
+    stage: segmentation
+    architecture: "fpn"
+    encoder_name: "resnet34"
+    checkpoint_path: "checkpoints/segmentation/paper_fpn_s42_real.pt"
+    checkpoint_key: "model"
+    sha256: null
+    source: "Benchmark table only (checkpoint not in workspace)"
+    image_size: 256
+    preprocess: "imagenet_rgb_[0,1]"
+    threshold: 0.5
+    dependencies: ["torch", "segmentation_models_pytorch"]
+
+  - id: deeplabv3plus_real_s42
+    name: "DeepLabV3+ (ResNet34) — Real Only (s42)"
+    stage: segmentation
+    architecture: "deeplabv3plus"
+    encoder_name: "resnet34"
+    checkpoint_path: "checkpoints/segmentation/paper_deeplabv3plus_s42_real.pt"
+    checkpoint_key: "model"
+    sha256: null
+    source: "Benchmark table only (checkpoint not in workspace)"
+    image_size: 256
+    preprocess: "imagenet_rgb_[0,1]"
+    threshold: 0.5
+    dependencies: ["torch", "segmentation_models_pytorch"]
