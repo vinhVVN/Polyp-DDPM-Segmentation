@@ -1,0 +1,12 @@
+contract_version: "1.0.0"
+model:
+  id: "polyp_ddpm_diffusion"
+  filename: "polyp_ddpm_diffusion.pt"
+  revision: "main"
+  sha256: "493aa9ebf3318d9803c23ef28fa81f2ff0d5e3fd78216e87d5de8480619254a6"
+  checkpoint_key: "ema"
+  architecture: "UNetModel(num_channels=64, 28,448,963 params) + GaussianDiffusion(T=250, cosine)"
+  image_size: 256
+  timesteps: 250
+  preprocess: "ddpm_[-1,1]_mask_{-1,+1}"
+  default_recipe: "full_reverse_250"
