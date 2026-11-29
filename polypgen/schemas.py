@@ -69,6 +69,10 @@ class GenerationResult:
     provenance: ProvenanceMode = ProvenanceMode.LIVE
     trace_frames: List[Tuple[np.ndarray, str]] = field(default_factory=list)
     run_id: Optional[str] = None
+    recipe_id: str = "full_reverse_250"
+    reference_sha256: Optional[str] = None
+    reference_image: Optional[np.ndarray] = None
+    trace_data: Optional[Dict[str, Any]] = None
 
 
 @dataclass
@@ -76,6 +80,7 @@ class SegmentRecipe:
     model_id: str
     threshold: float = 0.5
     image_size: int = 256
+    preprocess_version: str = "imagenet_bilinear_256_v1"
 
 
 @dataclass
@@ -90,3 +95,6 @@ class SegmentationResult:
     device: str
     provenance: ProvenanceMode = ProvenanceMode.LIVE
     run_id: Optional[str] = None
+    logits: Optional[np.ndarray] = None  # HxW float32 raw logits z
+    image_size: int = 256
+    preprocess_version: str = "imagenet_bilinear_256_v1"
