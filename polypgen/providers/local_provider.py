@@ -101,7 +101,7 @@ class LocalInferenceProvider(InferenceProvider):
                 mode=mode,
                 seed=seed,
                 image_size=req.image_size,
-                capture_trace=(req.capture_trace and idx == 0 and mode == "full_reverse"),
+                capture_trace=req.capture_trace,
                 steps=recipe_cfg["steps"],
                 reference_image=req.reference_image,
             )

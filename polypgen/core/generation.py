@@ -108,12 +108,20 @@ def generate(
     input_sha = compute_bytes_sha256(buf.getvalue())
 
     trace_frames: List[Tuple[np.ndarray, str]] = []
+    trace_data: Optional[dict] = None
+    ref_sha: Optional[str] = None
+    ref_snapshot: Optional[np.ndarray] = None
     t0 = time.perf_counter()
     with torch.inference_mode():
         if recipe.mode == "full_reverse":
-            out_tensor, raw_frames = full_reverse(
-                diff, cond, seed=int(recipe.seed), trace=bool(recipe.capture_trace)
-            )
+            if recipe.capture_trace:
+                out_tensor, raw_frames, trace_data = full_reverse(
+                    diff, cond, seed=int(recipe.seed), trace=True, return_trace_data=True
+                )
+            else:
+                out_tensor, raw_frames = full_reverse(
+                    diff, cond, seed=int(recipe.seed), trace=False
+                )
             for frame_t, label in raw_frames:
                 vis = ((frame_t.clamp(-1.0, 1.0) + 1.0) * 0.5 * 255.0).byte().permute(1, 2, 0).numpy()
                 trace_frames.append((vis, label))
@@ -122,21 +130,38 @@ def generate(
                 (recipe.image_size, recipe.image_size), Image.Resampling.BILINEAR
             )
             ref_arr = np.asarray(ref_pil, dtype=np.float32) / 255.0
+            ref_snapshot = (ref_arr * 255.0).astype(np.uint8)
+            rbuf = io.BytesIO()
+            ref_pil.save(rbuf, format="PNG")
+            ref_sha = compute_bytes_sha256(rbuf.getvalue())
+
             ref_t = torch.from_numpy(ref_arr.transpose(2, 0, 1)).unsqueeze(0).to(device)
-            out_tensor = protected_reverse(
-                diff,
-                reference=ref_t,
-                condition=cond,
-                steps=min(int(recipe.steps), 120),
-                seed=int(recipe.seed),
-                cfg={},
-            )
+            if recipe.capture_trace:
+                out_tensor, trace_data = protected_reverse(
+                    diff,
+                    reference=ref_t,
+                    condition=cond,
+                    steps=min(int(recipe.steps), 120),
+                    seed=int(recipe.seed),
+                    cfg={},
+                    return_trace_data=True,
+                )
+            else:
+                out_tensor = protected_reverse(
+                    diff,
+                    reference=ref_t,
+                    condition=cond,
+                    steps=min(int(recipe.steps), 120),
+                    seed=int(recipe.seed),
+                    cfg={},
+                )
         else:
             raise ValueError(f"Unsupported generation mode: {recipe.mode}")
 
     latency_ms = (time.perf_counter() - t0) * 1000.0
     rgb_out = (out_tensor[0].clamp(0.0, 1.0) * 255.0).byte().permute(1, 2, 0).cpu().numpy()
     ckpt_sha = info.actual_sha256 or info.expected_sha256 or "unverified"
+    recipe_id = "protected_reverse_120" if recipe.mode == "protected_reverse" else "full_reverse_250"
 
     return GenerationResult(
         image=rgb_out,
@@ -149,10 +174,20 @@ def generate(
         device=device,
         provenance=ProvenanceMode.LIVE,
         trace_frames=trace_frames,
+        recipe_id=recipe_id,
+        reference_sha256=ref_sha,
+        reference_image=ref_snapshot,
+        trace_data=trace_data,
     )
 
 
-def export_generation_zip(results: List[GenerationResult], persist_to_disk: bool = True) -> Tuple[bytes, Optional[Path]]:
+def export_generation_zip(
+    results: List[GenerationResult],
+    persist_to_disk: bool = True,
+    notes: str = "",
+    summary_text: str = "",
+    include_trace_summary: bool = False,
+) -> Tuple[bytes, Optional[Path]]:
     """Package generated images, conditioning mask, and provenance manifest into a ZIP archive."""
     if not results:
         raise ValueError("No generation results to export.")
@@ -162,10 +197,13 @@ def export_generation_zip(results: List[GenerationResult], persist_to_disk: bool
         "run_id": run_id,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "model_id": results[0].model_id,
+        "recipe_id": results[0].recipe_id,
         "checkpoint_sha256": results[0].checkpoint_sha256,
         "input_mask_sha256": results[0].input_sha256,
+        "reference_sha256": results[0].reference_sha256,
         "device": results[0].device,
         "provenance": results[0].provenance.value,
+        "notes": notes,
         "samples": [
             {
                 "filename": f"synth_seed_{r.seed}.png",
@@ -188,6 +226,27 @@ def export_generation_zip(results: List[GenerationResult], persist_to_disk: bool
             zf.writestr(f"synth_seed_{r.seed}.png", img_buf.getvalue())
             if persist_to_disk:
                 Image.fromarray(r.image).save(run_dir / f"synth_seed_{r.seed}.png")
+
+        if summary_text:
+            zf.writestr("run_summary.md", summary_text.encode("utf-8"))
+
+        if include_trace_summary and results[0].trace_data is not None:
+            td = results[0].trace_data
+            trace_meta = {
+                "schema_version": td.get("schema_version"),
+                "recipe_id": td.get("recipe_id"),
+                "captured_timesteps": td.get("captured_timesteps", []),
+                "records_stats": [
+                    {
+                        "update_idx": rec["update_idx"],
+                        "timestep": rec["timestep"],
+                        "alpha_bar": rec.get("alpha_bar"),
+                        "stats": rec.get("stats", {}),
+                    }
+                    for rec in td.get("records", [])
+                ],
+            }
+            zf.writestr("trace_summary.json", json.dumps(trace_meta, indent=2).encode("utf-8"))
 
         manifest_bytes = json.dumps(manifest, indent=2).encode("utf-8")
         zf.writestr("manifest.json", manifest_bytes)
