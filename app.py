@@ -6,7 +6,7 @@ from components.layout import DISCLAIMER_TEXT, inject_studio_css
 from polypgen.utils import detect_compute_device
 
 st.set_page_config(
-    page_title="PolypGen Research Studio",
+    page_title="Polyp-DDPM Research Studio",
     page_icon="🔬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -24,7 +24,7 @@ pages = [
 ]
 
 with st.sidebar:
-    st.markdown("### PolypGen Research Studio")
+    st.markdown("### Polyp-DDPM Research Studio")
     device, device_desc = detect_compute_device()
     mode_label = "LIVE_GPU" if device == "cuda" else "CPU SHOWCASE"
     st.caption(f"Runtime: **{mode_label}**")
