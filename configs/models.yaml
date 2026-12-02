@@ -40,7 +40,7 @@ models:
     sha256: "f5c23ffeb55d05b9dc1b9e9b7355c3bb3083ab47386effc854763f2bc047940d"
     source: "Team evaluation run (epoch=62, Kvasir_Test100 IoU=0.8218)"
     image_size: 256
-    preprocess: "imagenet_rgb_[0,1]"
+    preprocess: "reference_double_imagenet_pad256"
     threshold: 0.5
     supports_free_mask: false
     requires_reference: false

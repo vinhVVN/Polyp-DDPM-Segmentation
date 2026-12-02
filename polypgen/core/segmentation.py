@@ -12,10 +12,36 @@ from ..schemas import ModelInfo, ModelStatus, ProvenanceMode, SegmentRecipe, Seg
 from ..utils import compute_bytes_sha256, detect_compute_device, ensure_src_on_path
 
 
-def preprocess_rgb_for_segmenter(image: np.ndarray, image_size: int = 256) -> torch.Tensor:
-    """Resize RGB image via bilinear to (image_size, image_size), scale to [0, 1], and apply ImageNet norm."""
+def preprocess_rgb_for_segmenter(
+    image: np.ndarray,
+    image_size: int = 256,
+    preprocess_profile: str = "imagenet_rgb_[0,1]",
+) -> torch.Tensor:
+    """Preprocess RGB image according to checkpoint profile.
+
+    - `imagenet_rgb_[0,1]`: PIL bilinear resize to (image_size, image_size), [0, 1], 1x ImageNet norm.
+    - `reference_double_imagenet_pad256`: matches reference_code (PadIfNeeded border=0 -> cv2 bilinear resize -> [0, 1] -> 2x ImageNet norm).
+    """
     ensure_src_on_path()
     from polyp_ddpm.data.preprocessing import normalize_segmenter
+
+    if preprocess_profile == "reference_double_imagenet_pad256":
+        import cv2
+
+        arr_u8 = np.asarray(Image.fromarray(image).convert("RGB"), dtype=np.uint8)
+        h, w = arr_u8.shape[:2]
+        if h < image_size or w < image_size:
+            pad_h = max(0, image_size - h)
+            pad_w = max(0, image_size - w)
+            top = pad_h // 2
+            bottom = pad_h - top
+            left = pad_w // 2
+            right = pad_w - left
+            arr_u8 = cv2.copyMakeBorder(arr_u8, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        resized = cv2.resize(arr_u8, (image_size, image_size), interpolation=cv2.INTER_LINEAR)
+        arr = resized.astype(np.float32) / 255.0
+        tensor = torch.from_numpy(arr.transpose(2, 0, 1)).unsqueeze(0)
+        return normalize_segmenter(normalize_segmenter(tensor))
 
     pil_img = Image.fromarray(image).convert("RGB").resize(
         (image_size, image_size), Image.Resampling.BILINEAR
@@ -73,11 +99,13 @@ def segment(
     Image.fromarray(image).convert("RGB").save(buf, format="PNG")
     input_sha = compute_bytes_sha256(buf.getvalue())
 
-    x = preprocess_rgb_for_segmenter(image, image_size=recipe.image_size).to(device)
+    profile = info.preprocess or recipe.preprocess_version
+    x = preprocess_rgb_for_segmenter(image, image_size=recipe.image_size, preprocess_profile=profile).to(device)
     t0 = time.perf_counter()
     with torch.inference_mode():
-        logits = model(x)
-        probs = torch.sigmoid(logits)[0, 0].detach().cpu().numpy().astype(np.float32)
+        logits_t = model(x)
+        logits_np = logits_t[0, 0].detach().cpu().numpy().astype(np.float32)
+        probs = torch.sigmoid(logits_t)[0, 0].detach().cpu().numpy().astype(np.float32)
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
     pred_mask = (probs >= float(recipe.threshold)).astype(np.uint8)
@@ -93,4 +121,7 @@ def segment(
         latency_ms=latency_ms,
         device=device,
         provenance=ProvenanceMode.LIVE,
+        logits=logits_np,
+        image_size=int(recipe.image_size),
+        preprocess_version=profile,
     )
