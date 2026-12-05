@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import sys
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 import yaml
@@ -11,6 +12,18 @@ import yaml
 def get_project_root() -> Path:
     """Return the workspace root directory."""
     return Path(__file__).resolve().parent.parent
+
+
+cloud_asset_root: ContextVar[Optional[Path]] = ContextVar("cloud_asset_root", default=None)
+
+
+def resolve_asset_path(path: str) -> Path:
+    """Prefer existing local assets and fall back to the bundle for this app run."""
+    local = get_project_root() / path
+    cloud = cloud_asset_root.get()
+    if cloud is not None and not local.exists():
+        return cloud / path
+    return local
 
 
 def ensure_src_on_path() -> Path:
@@ -72,8 +85,8 @@ def load_kvasir_split42(app_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, A
         app_cfg = load_yaml(root / "configs" / "app.yaml")
 
     ds_cfg = app_cfg.get("dataset", {})
-    img_dir = root / ds_cfg.get("kvasir_images", "dataset/Kvasir-SEG/Kvasir-SEG/images")
-    mask_dir = root / ds_cfg.get("kvasir_masks", "dataset/Kvasir-SEG/Kvasir-SEG/masks")
+    img_dir = resolve_asset_path(ds_cfg.get("kvasir_images", "dataset/Kvasir-SEG/Kvasir-SEG/images"))
+    mask_dir = resolve_asset_path(ds_cfg.get("kvasir_masks", "dataset/Kvasir-SEG/Kvasir-SEG/masks"))
     seed = int(ds_cfg.get("split_seed", 42))
 
     if not img_dir.is_dir() or not mask_dir.is_dir():
@@ -127,8 +140,8 @@ def load_external_dataset(name: str, app_cfg: Optional[Dict[str, Any]] = None) -
     else:
         raise ValueError(f"Unsupported external dataset: {name}")
 
-    img_dir = root / img_rel
-    mask_dir = root / mask_rel
+    img_dir = resolve_asset_path(img_rel)
+    mask_dir = resolve_asset_path(mask_rel)
     if not img_dir.is_dir() or not mask_dir.is_dir():
         return {
             "available": False,

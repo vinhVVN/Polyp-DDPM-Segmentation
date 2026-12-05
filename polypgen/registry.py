@@ -10,6 +10,7 @@ from .utils import (
     get_project_root,
     is_package_installed,
     load_yaml,
+    resolve_asset_path,
 )
 
 
@@ -26,7 +27,7 @@ def list_available_models(
     models: List[ModelInfo] = []
     for entry in raw.get("models", []):
         ckpt_rel = entry["checkpoint_path"]
-        ckpt_path = root / ckpt_rel
+        ckpt_path = resolve_asset_path(ckpt_rel)
         deps = list(entry.get("dependencies", []))
         missing_deps = [d for d in deps if not is_package_installed(d)]
 

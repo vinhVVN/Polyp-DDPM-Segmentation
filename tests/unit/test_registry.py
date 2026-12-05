@@ -1,6 +1,7 @@
 """Unit tests for PolypGen model registry and status evaluation."""
 
 import sys
+import yaml
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -22,9 +23,15 @@ def test_registry_loads_and_verifies_diffusion():
     assert ddpm.requires_reference is False
 
 
-def test_registry_marks_missing_architectures():
-    fpn = get_model_info("fpn_real_s42", verify_hashes=False)
-    dlv3 = get_model_info("deeplabv3plus_real_s42", verify_hashes=False)
+def test_registry_marks_missing_architectures(tmp_path):
+    models = yaml.safe_load((ROOT / "configs" / "models.yaml").read_text(encoding="utf-8"))
+    for model in models["models"]:
+        model["checkpoint_path"] = str(tmp_path / Path(model["checkpoint_path"]).name)
+    config = tmp_path / "models.yaml"
+    config.write_text(yaml.safe_dump(models), encoding="utf-8")
+
+    fpn = get_model_info("fpn_real_s42", config_path=config, verify_hashes=False)
+    dlv3 = get_model_info("deeplabv3plus_real_s42", config_path=config, verify_hashes=False)
     assert fpn is not None and fpn.status == ModelStatus.MISSING
     assert dlv3 is not None and dlv3.status == ModelStatus.MISSING
 

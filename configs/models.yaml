@@ -69,8 +69,8 @@ models:
     encoder_name: "resnet34"
     checkpoint_path: "checkpoints/segmentation/paper_fpn_s42_real.pt"
     checkpoint_key: "model"
-    sha256: null
-    source: "Benchmark table only (checkpoint not in workspace)"
+    sha256: "2486065d987819053b3f5a1cbb53e330f765e5c1804daf8069d5e49eb6948e2b"
+    source: "Team evaluation run (Real Only, seed=42)"
     image_size: 256
     preprocess: "imagenet_rgb_[0,1]"
     threshold: 0.5
@@ -83,8 +83,8 @@ models:
     encoder_name: "resnet34"
     checkpoint_path: "checkpoints/segmentation/paper_deeplabv3plus_s42_real.pt"
     checkpoint_key: "model"
-    sha256: null
-    source: "Benchmark table only (checkpoint not in workspace)"
+    sha256: "9617b91c97518f308382cc1954314954b9cf41ae3e91c9c296365c14d6e1fc23"
+    source: "Team evaluation run (Real Only, seed=42)"
     image_size: 256
     preprocess: "imagenet_rgb_[0,1]"
     threshold: 0.5
