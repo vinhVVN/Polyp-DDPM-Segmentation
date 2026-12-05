@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from PIL import Image
 import streamlit as st
+from huggingface_hub.utils import HFValidationError, validate_repo_id
 
 from components.image_viewer import make_contour_overlay, make_signed_attribution_heatmap
 from components.layout import (
@@ -94,16 +95,39 @@ def main() -> None:
         hf_space_id = ""
         hf_token = ""
         access_ok = True
+        space_id_valid = False
         if provider_choice == "Hugging Face ZeroGPU":
-            hf_space_id = st.text_input("HF Space ID", value=_get_secret_or_env("HF_SPACE_ID", ""), placeholder="username/polypgen-zerogpu")
-            hf_token = st.text_input("HF Token", value=_get_secret_or_env("HF_TOKEN", ""), type="password", placeholder="hf_...")
+            configured_space = _get_secret_or_env("HF_SPACE_ID").strip()
+            configured_token = _get_secret_or_env("HF_TOKEN").strip() if configured_space else ""
+            if configured_token:
+                # The server token may only be sent to the configured Space.
+                hf_space_id = configured_space
+                hf_token = configured_token
+                st.caption(f"HF Space: `{hf_space_id}`")
+            else:
+                hf_space_id = st.text_input("HF Space ID", value=configured_space, placeholder="username/polypgen-zerogpu")
+                hf_token = st.text_input("HF Token", type="password", placeholder="hf_...")
             required_code = _get_secret_or_env("POLYPGEN_ACCESS_CODE", "")
             if required_code:
                 entered_code = st.text_input("Demo Access Code", type="password")
                 access_ok = entered_code == required_code
-            if st.button("Kiểm tra Remote Space", use_container_width=True):
-                st.session_state["hf_status"] = HFZeroGPUProvider(space_id=hf_space_id, hf_token=hf_token).check_availability()
-            hf_status = st.session_state.get("hf_status")
+            hf_space_id = hf_space_id.strip()
+            if hf_space_id:
+                try:
+                    validate_repo_id(hf_space_id)
+                    space_id_valid = "/" in hf_space_id
+                except HFValidationError:
+                    pass
+                if not space_id_valid:
+                    st.warning("Nh?p HF Space ID theo d?ng username/space-name.")
+            if st.button("Ki?m tra Remote Space", disabled=not (access_ok and space_id_valid), use_container_width=True):
+                st.session_state["hf_space_status"] = (
+                    hf_space_id,
+                    HFZeroGPUProvider(space_id=hf_space_id, hf_token=hf_token).check_availability(),
+                )
+            checked_space, hf_status = st.session_state.get("hf_space_status", ("", None))
+            if checked_space != hf_space_id or not access_ok:
+                hf_status = None
             if hf_status is not None:
                 if hf_status.available:
                     st.success(f"{hf_status.stage}: {hf_status.message}")
@@ -192,8 +216,7 @@ def main() -> None:
     if provider_choice in ("Local CUDA", "Local CPU"):
         provider_ready = provider.check_availability().available
     else:
-        hf_st = st.session_state.get("hf_status")
-        provider_ready = bool(hf_space_id.strip()) and access_ok and (hf_st is None or hf_st.available)
+        provider_ready = space_id_valid and access_ok and (hf_status is None or hf_status.available)
 
     can_run = (
         (mask_u8 is not None)

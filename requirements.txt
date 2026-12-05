@@ -1,6 +1,10 @@
 # PolypGen Research Studio — Runtime Dependencies
-torch>=2.0.0
-torchvision
+# Use CPU wheels on Linux x86_64 (including Streamlit Community Cloud).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.12.0+cpu; sys_platform == "linux" and platform_machine == "x86_64"
+torchvision==0.27.0+cpu; sys_platform == "linux" and platform_machine == "x86_64"
+torch>=2.0.0; sys_platform != "linux" or platform_machine != "x86_64"
+torchvision; sys_platform != "linux" or platform_machine != "x86_64"
 numpy>=1.23.0
 pandas>=1.5.0
 pillow>=9.0.0
@@ -8,9 +12,9 @@ scipy>=1.9.0
 opencv-python-headless<4.12
 segmentation-models-pytorch==0.5.0
 pyyaml>=6.0
-streamlit>=1.36.0
+streamlit==1.55.0
 plotly>=5.18.0
-streamlit-drawable-canvas>=0.9.3
+streamlit-drawable-canvas==0.9.3
 tqdm>=4.64.0
 psutil>=5.9.0
 gradio_client>=1.0.0
